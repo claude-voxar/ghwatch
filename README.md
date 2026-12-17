@@ -71,7 +71,8 @@ Repeat a flag to OR its values. Different flags are combined with AND. Glob patt
 | `--type PullRequest` | notification subject type or event type (`Issue`, `PushEvent`, ...) |
 | `--source notification` | `notification`, `received` (activity in repos you watch), `own` or `repo` (a tracked repo's feed) |
 | `--actor login` | who triggered an activity event |
-| `--match text` | substring of the title |
+| `--match text` | substring of the title: a notification's subject title, but for activity events the summary line. Comment summaries include the PR's title; review, open and merge summaries don't (`reviewed (commented) PR #63`) |
+| `--pr 63` | items about PR or issue 63 (events and notifications; from the `/pull/N` or `/issues/N` in their URL). Push and branch events carry no number and never match |
 | `--all-events` | include non-actionable activity; the default is actionable items only |
 | `--exclude actor=bot,type='PullRequestReview*'` | drop items matching every `FIELD=GLOB` in the rule (fields: repo, type, reason, source, actor); repeat for several rules. Unlike the other flags, this removes matches |
 | `--skip-late-echoes` | drop our own `PushEvent`/`CreateEvent`/`DeleteEvent` that GitHub delivered over an hour late (they are echoes the pushing session already handled) |
