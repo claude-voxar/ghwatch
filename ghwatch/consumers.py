@@ -6,6 +6,7 @@ matching item exactly once in `watch`, even across restarts.
 """
 import fnmatch
 import json
+import re
 
 from ghwatch import store
 
@@ -31,6 +32,16 @@ def parse_exclude(text):
     return rule
 
 
+# The PR or issue an item is about, from its stored web URL: events and
+# notifications alike link to .../pull/N or .../issues/N (plus #anchors).
+_ITEM_NUMBER = re.compile(r"/(?:pull|issues)/([0-9]+)")
+
+
+def item_number(row):
+    m = _ITEM_NUMBER.search(row["url"] or "")
+    return m.group(1) if m else None
+
+
 def _glob(row, field, pattern):
     return fnmatch.fnmatchcase((row[field] or "").lower(), pattern)
 
@@ -54,7 +65,7 @@ class Filters:
     of any rule is dropped, e.g. one actor's comments but not their PRs.
     """
 
-    FIELDS = GLOB_FIELDS + ("match",)
+    FIELDS = GLOB_FIELDS + ("match", "pr")
 
     def __init__(self, all_events=False, skip_late_echoes=False, exclude=(), **fields):
         unknown = set(fields) - set(self.FIELDS)
@@ -68,6 +79,9 @@ class Filters:
             if not rule or set(rule) - set(GLOB_FIELDS):
                 raise ValueError(f"bad exclude rule {rule!r}")
         self.fields = {k: [v.lower() for v in vals] for k, vals in fields.items() if vals}
+        for number in self.fields.get("pr", ()):
+            if not re.fullmatch(r"[0-9]+", number):
+                raise ValueError(f"--pr takes a PR or issue number, not {number!r}")
 
     @classmethod
     def from_json(cls, text):
@@ -98,6 +112,9 @@ class Filters:
             pats = self.fields.get(field)
             if pats and not any(_glob(row, field, p) for p in pats):
                 return False
+        numbers = self.fields.get("pr")
+        if numbers and item_number(row) not in numbers:
+            return False
         subs = self.fields.get("match")
         if subs and not any(s in (row["title"] or "").lower() for s in subs):
             return False

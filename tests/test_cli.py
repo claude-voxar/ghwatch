@@ -119,6 +119,20 @@ class EndToEndTest(unittest.TestCase):
         self.assertNotIn("old-branch", out)
         self.assertTrue(consumers.register(self.conn, "x").filters.skip_late_echoes)
 
+    def test_pr_flag(self):
+        add(self.conn, type="PullRequestReviewEvent", title="reviewed (commented) PR #63",
+            url="https://github.com/o/r/pull/63#pullrequestreview-1", actionable=0)
+        add(self.conn, type="PullRequestReviewEvent", title="reviewed (commented) PR #630",
+            url="https://github.com/o/r/pull/630#pullrequestreview-2", actionable=0)
+        out = self.run_cli("inbox", "-c", "x", "--all-events", "--pr", "63")
+        self.assertIn("PR #63 ", out + " ")
+        self.assertNotIn("PR #630", out)
+        r = subprocess.run([*ghwatch(), "inbox", "-c", "y", "--pr", "abc"],
+                           capture_output=True, text=True, env=self.env)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("--pr", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+
     def test_exclude_flag(self):
         add(self.conn, type="PullRequestEvent", actor="bot", title="bot opened PR", actionable=0)
         add(self.conn, type="PullRequestReviewEvent", actor="bot", title="bot approved", actionable=0)

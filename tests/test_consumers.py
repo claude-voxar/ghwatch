@@ -34,6 +34,34 @@ class FiltersTest(unittest.TestCase):
             Filters(colour=["red"])
 
 
+class PrFilterTest(unittest.TestCase):
+    def ev(self, url, **kw):
+        return make_event(url=url, actionable=0, **kw)
+
+    def test_matches_items_about_that_pr_or_issue(self):
+        f = Filters(all_events=True, pr=["63"])
+        for url in ("https://github.com/o/r/pull/63#pullrequestreview-1",  # review event
+                    "https://github.com/o/r/pull/63",                      # PR event / notification
+                    "https://github.com/o/r/issues/63#issuecomment-2",     # comment on an issue
+                    "https://github.com/o/r/pull/63/files"):
+            self.assertTrue(f.matches(self.ev(url, title="reviewed (commented) PR #63")), url)
+        for url in ("https://github.com/o/r/pull/630", "https://github.com/o/r/pull/6",
+                    "https://github.com/o/r", None):  # push/branch events carry no number
+            self.assertFalse(f.matches(self.ev(url)), url)
+
+    def test_or_within_and_across_fields(self):
+        f = Filters(all_events=True, pr=["63", "64"], type=["PullRequestReview*"])
+        self.assertTrue(f.matches(self.ev("https://github.com/o/r/pull/64", type="PullRequestReviewEvent")))
+        self.assertFalse(f.matches(self.ev("https://github.com/o/r/pull/64", type="PullRequestEvent")))
+
+    def test_saved_with_filters_and_validated(self):
+        f = Filters(pr=["63"])
+        self.assertEqual(Filters.from_json(f.to_json()), f)
+        for bad in ("#63", "abc", "6 3", "", "\u00b2"):
+            with self.assertRaises(ValueError, msg=bad):
+                Filters(pr=[bad])
+
+
 class ExcludeTest(unittest.TestCase):
     f = Filters(all_events=True, exclude=["actor=bot,type=PullRequestReview*", "repo=acme/secret"])
 
